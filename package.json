@@ -1,0 +1,11 @@
+{
+  "name": "homecheck",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "Tells whether a computer that should stay put is still behind the routers it knows",
+  "engines": { "node": ">=22" },
+  "bin": { "homecheck": "src/cli.js" },
+  "scripts": { "test": "node --test" }
+}
