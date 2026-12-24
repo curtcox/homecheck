@@ -6,7 +6,8 @@ and should notice when it has been moved, or when the network around it has chan
 
 It learns the routers between the computer and the internet provider once, then checks them again
 whenever it is asked. It never signs in to a router. It needs Node 22 or later on macOS, Linux or
-Windows, and nothing else. IPv4 only. Windows is new: its tests have yet to run on a real one.
+Windows, and nothing else. IPv4 only. Windows is new: its tests pass there, but
+nobody has used it for real yet.
 
 ## How much this proves
 
