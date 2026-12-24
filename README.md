@@ -5,8 +5,8 @@ routers has a problem. For a home server, a sensor or anything else that reports
 and should notice when it has been moved, or when the network around it has changed.
 
 It learns the routers between the computer and the internet provider once, then checks them again
-whenever it is asked. It never signs in to a router. It needs Node 22 or later, macOS or Linux, and
-nothing else. IPv4 only.
+whenever it is asked. It never signs in to a router. It needs Node 22 or later on macOS, Linux or
+Windows, and nothing else. IPv4 only. Windows is new: its tests have yet to run on a real one.
 
 ## How much this proves
 
@@ -25,6 +25,20 @@ someone who can relay its traffic back to the real routers can fool it.
 
 ```bash
 git clone https://github.com/curtcox/homecheck && cd homecheck
+node src/cli.js setup
+```
+
+`setup` prints a link to a page on this computer that goes through everything below, one step at a time:
+learn the routers, check, choose where reports go, send one, and install the job. It shows each command
+before running it. It works out the current step from the computer itself, so you can stop, do a step by
+hand, or come back later. Run it from the folder the job should use, at a commit you have read.
+
+The page can run commands, so only the link has the key to it, it answers nobody but this computer, and it
+does not start over SSH or as root. The key lasts until you stop `setup`.
+
+By hand instead:
+
+```bash
 node src/cli.js learn
 node src/cli.js check
 ```
@@ -86,6 +100,7 @@ It is a daemon that runs as you, so it starts without anyone signing in. macOS h
 some programs that are not Apple's; [Apple exempts](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy)
 daemons and tools run from Terminal. On Linux it prints two systemd user units; put them where their
 comments say, then run `systemctl --user enable --now homecheck.timer` and `loginctl enable-linger`.
+On Windows it prints a Task Scheduler task, which `setup` installs.
 
 ## Updating
 

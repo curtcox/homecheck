@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { buildReport, remember } from '../src/report.js';
-import { launchd, systemd } from '../src/schedule.js';
+import { lastingNode, launchd, systemd, taskXml } from '../src/schedule.js';
 
 const at = (minute) => new Date(Date.UTC(2026, 0, 1, 0, minute)).toISOString();
 const home = { verdict: 'home', faults: [] };
@@ -34,16 +34,20 @@ test('gives the report to the send command without addresses or keys, and keeps 
     writeFileSync(join(dir, 'network.json'), JSON.stringify({ baseline: 3, target: '192.0.2.2', routers, send }));
     return spawnSync(process.execPath, [cli, 'report'], { env: { ...process.env, HOMECHECK_DIR: dir }, encoding: 'utf8' });
   };
-  const failed = report(['false']);
+  const node = (script) => [process.execPath, '-e', script];
+  const failed = report(node('process.exit(1)'));
   assert.equal(failed.status, 1);
   assert.match(failed.stderr, /not sent/);
-  assert.equal(statSync(join(dir, 'state.json')).mode & 0o777, 0o600);
-  assert.equal(report(['sh', '-c', `cat > ${out}`]).status, 0);
+  if (process.platform !== 'win32') assert.equal(statSync(join(dir, 'state.json')).mode & 0o777, 0o600);
+  assert.equal(report(node(`process.stdin.pipe(require('fs').createWriteStream(${JSON.stringify(out)}))`)).status, 0);
   const sent = readFileSync(out, 'utf8');
   assert.equal(JSON.parse(sent).baseline, 3);
   assert.equal(JSON.parse(sent).missed.length, 1);
   assert.doesNotMatch(sent, /192\.0\.2|02:00/);
   assert.equal(JSON.parse(readFileSync(join(dir, 'state.json'), 'utf8')), null);
+  const kept = JSON.parse(readFileSync(join(dir, 'sent.json'), 'utf8'));
+  assert.equal(kept.jobAt, kept.at);
+  assert.ok(!JSON.stringify(kept).includes('process.stdin'));
 });
 
 test('learning needs a person at a terminal', () => {
@@ -58,4 +62,15 @@ test('the printed jobs escape their paths', () => {
   assert.match(launchd(job), /<string>\/a &amp; b\/node<\/string>/);
   assert.match(launchd(job), /<key>UserName<\/key>\s*<string>me</);
   assert.match(systemd(job), /ExecStart="\/a & b\/node" "\/c d\/cli.js" "report"/);
+  const task = taskXml({ ...job, user: 'PC\\me' });
+  assert.match(task, /<Command>\/a &amp; b\/node<\/Command>\s*<Arguments>&quot;\/c d\/cli.js&quot; report</);
+  assert.match(task, /<UserId>PC\\me</);
+});
+
+test("a job uses Homebrew's lasting link to Node, when it leads to the same one", () => {
+  const cellar = '/opt/homebrew/Cellar/node@24/24.1.0/bin/node';
+  assert.equal(lastingNode(cellar, () => cellar), '/opt/homebrew/opt/node@24/bin/node');
+  assert.equal(lastingNode(cellar, (path) => path), cellar);
+  assert.equal(lastingNode(cellar, () => { throw new Error('missing'); }), cellar);
+  assert.equal(lastingNode('/usr/bin/node', () => 'x'), '/usr/bin/node');
 });

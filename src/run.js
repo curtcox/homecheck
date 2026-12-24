@@ -3,14 +3,15 @@ import { spawn } from 'node:child_process';
 
 /**
  * @param {string[]} argv
- * @param {{ timeoutMs?: number, input?: string, until?: RegExp }} [options] `until` stops the
+ * @param {{ timeoutMs?: number, input?: string, until?: RegExp, env?: object }} [options] `until` stops the
  *   command as soon as its output matches.
  */
-export function run(argv, { timeoutMs = 10_000, input, until } = {}) {
+export function run(argv, { timeoutMs = 10_000, input, until, env = {} } = {}) {
   return new Promise((resolve) => {
     const child = spawn(argv[0], argv.slice(1), {
-      env: { ...process.env, LC_ALL: 'C' },
+      env: { ...process.env, LC_ALL: 'C', ...env },
       stdio: ['pipe', 'pipe', 'pipe'],
+      windowsHide: true,
     });
     let output = '';
     const timer = setTimeout(() => child.kill('SIGKILL'), timeoutMs);

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src data:; form-action 'none'; base-uri 'none'">
+    <meta name="referrer" content="no-referrer">
+    <title>Set up homecheck</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="/style.css">
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <h1>Set up homecheck</h1>
+      <p id="place" aria-live="polite">Looking at this computer…</p>
+    </header>
+    <div class="columns">
+      <nav aria-label="Steps"><ol id="steps"></ol></nav>
+      <main id="step" tabindex="-1"></main>
+    </div>
+    <footer id="others"></footer>
+    <noscript>This page needs JavaScript.</noscript>
+  </body>
+</html>

@@ -1,0 +1,4 @@
+#!/usr/bin/env node
+import { handle } from '../../../src/setup/handler.js';
+
+await handle('check');
