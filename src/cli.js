@@ -2,7 +2,8 @@
 import { homedir, userInfo } from 'node:os';
 import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
-import { judge } from './judge.js';
+import { judge, routersBehind } from './judge.js';
+import { gateway } from './network.js';
 import { discover, observe } from './observe.js';
 import { buildReport, remember } from './report.js';
 import { run } from './run.js';
@@ -29,6 +30,8 @@ const describe = ({ name, address, hop, mac, page, keys }) =>
     ...(keys.length ? [] : ['  no management key: it cannot prove itself']),
   ].join('\n');
 
+const all = ({ routers, alternates = [] }) => [...routers, ...alternates];
+
 async function known() {
   const network = await read('network.json');
   if (!network?.routers?.length) throw new Error('nothing learned yet: run `homecheck learn`');
@@ -42,30 +45,36 @@ async function learn() {
   const old = await read('network.json');
   const target = old?.target ?? '1.1.1.1';
   console.log('Looking at the routers…\n');
-  const routers = await discover(target);
+  const { routers, alternates, unrelated } = await discover(target);
   if (!routers.length) throw new Error('no router found: is this computer online?');
-  if (old?.routers?.length) console.log(`Known now (baseline ${old.baseline}):\n${old.routers.map(describe).join('\n')}\n`);
+  if (old?.routers?.length) console.log(`Known now (baseline ${old.baseline}):\n${all(old).map(describe).join('\n')}\n`);
   console.log(`Found:\n${routers.map(describe).join('\n')}\n`);
+  if (alternates.length)
+    console.log(`Also nearest, on another connection to the same routers:\n${alternates.map(describe).join('\n')}\n`);
+  for (const address of unrelated)
+    console.log(`Left out: ${address}, on another connection, does not lead to the same routers.\n`);
   if (!routers[0].mac)
     console.log(`The nearest router's MAC address is not visible. On macOS, run this from Terminal itself.\n`);
   if (!routers.some(({ keys }) => keys.length))
     throw new Error('no router presents a key, so the verdict could never be "home". Turn on HTTPS or SSH management on one');
   const ask = createInterface({ input: process.stdin, output: process.stdout });
   try {
-    for (const router of routers) router.name = (await ask.question(`Name for ${router.name} [${router.name}]: `)).trim() || router.name;
+    for (const router of all({ routers, alternates })) router.name = (await ask.question(`Name for ${router.name} [${router.name}]: `)).trim() || router.name;
     const answer = await ask.question('\nDo these match the labels on your routers? Type "accept" to trust them: ');
     if (answer.trim() !== 'accept') throw new Error('not accepted; nothing changed');
   } finally {
     ask.close();
   }
   const baseline = (old?.baseline ?? 0) + 1;
-  await write('network.json', { send: null, ...old, target, baseline, routers });
+  await write('network.json', { send: null, ...old, target, baseline, routers, alternates });
   console.log(`Saved as baseline ${baseline} in ${directory()}.`);
 }
 
 async function look() {
   const network = await known();
-  return { network, result: judge(network.routers, await observe(network)) };
+  const now = await gateway();
+  const routers = routersBehind(network, now);
+  return { network, result: judge(routers, { gateway: now, routers: await observe(routers, network.target) }) };
 }
 
 async function check() {

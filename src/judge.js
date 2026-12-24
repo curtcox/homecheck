@@ -13,6 +13,16 @@
 /** @typedef {{ name: string, address: string, hop: number, mac?: string, page?: string, keys: { kind: string, port: number, type?: string, sha256: string }[] }} Router */
 /** @typedef {{ gateway: string | null, routers: { mac: string | null, page: string | null, hop: string | null, keys: (string | null)[] }[] }} Seen */
 
+/**
+ * The routers to expect behind `gateway`. A computer on both Ethernet and Wi-Fi can have another
+ * nearest router on each, learned as `alternates`; the routers after it are the same. A gateway that
+ * was never learned is judged against the usual one, which it contradicts.
+ */
+export const routersBehind = ({ routers, alternates = [] }, gateway) => [
+  alternates.find(({ address }) => address === gateway) ?? routers[0],
+  ...routers.slice(1),
+];
+
 /** What contradicts `router`, if anything. */
 function contradiction(router, seen, gateway, first) {
   if (first && gateway && gateway !== router.address) return 'other-address';

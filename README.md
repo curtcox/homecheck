@@ -33,6 +33,10 @@ node src/cli.js check
 compare with the routers' labels, and saves them when you type `accept`. Run it again after replacing a
 router; updating a router's firmware can also change its key.
 
+A computer on both Ethernet and Wi-Fi can have a different nearest router on each. Be connected to both
+when you run `learn`: the other one is learned too, if it leads through the same routers after it, and
+`check` accepts whichever is in use. One that leads anywhere else is left out.
+
 | Verdict | Exit code | Meaning |
 |---|---|---|
 | `home` | 0 | The nearest router is recognised, at least one router proved its key, nothing contradicts |

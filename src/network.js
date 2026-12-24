@@ -10,6 +10,12 @@ const tool = (name, path) => (mac ? path : name);
 export const parseGateway = (text) =>
   (text.match(new RegExp(`gateway: ${IP}`)) ?? text.match(new RegExp(`^default via ${IP}`, 'm')))?.[1] ?? null;
 
+/** Every default route: the gateway's address and the interface it is reached through. */
+export function parseRoutes(text) {
+  const line = new RegExp(String.raw`^default\s+(?:via\s+)?${IP}\s+(?:dev\s+(\S+)|\S+\s+(\S+))`, 'gm');
+  return [...text.matchAll(line)].map(([, address, linux, macos]) => ({ address, through: linux ?? macos }));
+}
+
 /** macOS drops leading zeros (`0:1b:…`), so every part is padded. */
 export function parseMac(text) {
   const found = text.match(/\b([0-9a-f]{1,2}(?::[0-9a-f]{1,2}){5})\b/i)?.[1];
@@ -32,6 +38,12 @@ export async function gateway() {
   return parseGateway((await run(argv)).output);
 }
 
+/** A computer on both Ethernet and Wi-Fi has a default route through each. */
+export async function routes() {
+  const argv = mac ? ['/usr/sbin/netstat', '-rn', '-f', 'inet'] : ['ip', '-4', 'route', 'show', 'default'];
+  return parseRoutes((await run(argv)).output);
+}
+
 /** The MAC address that answers for `address`, when it is on this computer's own network segment. */
 export async function macOf(address) {
   await run([tool('ping', '/sbin/ping'), '-n', '-c', '1', address], { timeoutMs: 2000 });
@@ -39,9 +51,12 @@ export async function macOf(address) {
   return parseMac((await run(argv)).output);
 }
 
-/** The router `hop` steps towards `target`, asked twice before it counts as silent. */
-export async function hopAt(hop, target) {
-  const ttl = [mac ? '-m' : '-t', String(hop)];
+/**
+ * The router `hop` steps towards `target`, asked twice before it counts as silent.
+ * `through` names an interface other than the one in use.
+ */
+export async function hopAt(hop, target, through) {
+  const ttl = [mac ? '-m' : '-t', String(hop), ...(through ? [mac ? '-b' : '-I', through] : [])];
   for (let tries = 0; tries < 2; tries += 1) {
     const { output } = await run([tool('ping', '/sbin/ping'), '-n', '-c', '1', ...ttl, target], {
       timeoutMs: 2000,

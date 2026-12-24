@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { judge } from '../src/judge.js';
+import { judge, routersBehind } from '../src/judge.js';
 
 const routers = [
   { name: 'near', address: '192.168.1.1', hop: 1, mac: '02:00:00:00:00:01', page: 'P', keys: [] },
@@ -56,4 +56,19 @@ test('unproved when no key answers, the first router is not seen, or there is no
   });
   assert.equal(verdict({ near: { mac: null, page: null } }).verdict, 'unproved');
   assert.equal(verdict({ gateway: null }).verdict, 'unproved');
+});
+
+test('another learned nearest router is as good, and has to match as well', () => {
+  const wifi = { name: 'wifi', address: '192.168.7.1', hop: 1, mac: '02:00:00:00:00:07', keys: [] };
+  const behind = (gateway, near) =>
+    judge(routersBehind({ routers, alternates: [wifi] }, gateway), seen({ gateway, near }));
+  assert.deepEqual(behind('192.168.7.1', { mac: '02:00:00:00:00:07', hop: '192.168.7.1' }), { verdict: 'home', faults: [] });
+  assert.deepEqual(behind('192.168.7.1', { mac: '02:00:00:00:00:08' }), {
+    verdict: 'elsewhere',
+    faults: [{ router: 'wifi', problem: 'other-mac' }],
+  });
+  assert.equal(behind('192.168.1.1').verdict, 'home');
+  assert.equal(behind('192.168.9.1').faults[0].problem, 'other-address');
+  assert.equal(behind(null).verdict, 'unproved');
+  assert.deepEqual(routersBehind({ routers }, '192.168.7.1'), routers);
 });
